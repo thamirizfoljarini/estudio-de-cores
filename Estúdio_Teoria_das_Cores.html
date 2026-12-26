@@ -1,0 +1,1512 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estúdio de Teoria das Cores</title>
+    <!-- Suporte básico para Web App (PWA) -->
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Estúdio de Cores">
+    <link rel="manifest" href='data:application/manifest+json,{"name":"Estúdio de Teoria das Cores","short_name":"Cores","display":"standalone","background_color":"#f8fafc","theme_color":"#0f172a"}'>
+    <!-- Carregamento do Tailwind CSS para estilização responsiva e moderna -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonte Inter do Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Impede o scroll da página ao arrastar o dedo no círculo cromático em dispositivos móveis */
+        #colorWheel {
+            touch-action: none;
+            cursor: crosshair;
+        }
+        /* Estilização suave para os cartões de amostra de cor */
+        .swatch-card {
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .swatch-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        /* Estilização customizada do slider de luminosidade */
+        input[type="range"].lightness-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 16px;
+            border-radius: 9999px;
+            outline: none;
+            cursor: pointer;
+        }
+        input[type="range"].lightness-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 3px solid #1e293b;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+            cursor: pointer;
+        }
+        input[type="range"].lightness-slider::-moz-range-thumb {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 3px solid #1e293b;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Notificação Toast (substitui alert() para feedback de cópia) -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full text-sm font-medium shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+        Cor copiada!
+    </div>
+
+    <!-- Cabeçalho -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                    Estúdio de Teoria das Cores
+                </h1>
+                <p class="text-sm text-slate-500">
+                    Deslize sobre o círculo cromático para explorar harmonias, opostas e variações.
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+                <!-- Seletor de Simulação de Daltonismo -->
+                <div class="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-full">
+                    <label for="colorBlindSelect" class="text-xs font-semibold text-slate-600 whitespace-nowrap">
+                        Visão:
+                    </label>
+                    <select
+                        id="colorBlindSelect"
+                        class="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none cursor-pointer"
+                        aria-label="Simulador de daltonismo"
+                    >
+                        <option value="normal">Normal (Tricromata)</option>
+                        <option value="protanopia">Protanopia (Sem vermelho)</option>
+                        <option value="deuteranopia">Deuteranopia (Sem verde)</option>
+                        <option value="tritanopia">Tritanopia (Sem azul)</option>
+                        <option value="achromatopsia">Acromatopsia (P&amp;B)</option>
+                    </select>
+                </div>
+
+                <div id="headerColorPreview" class="flex items-center gap-3 bg-slate-100 px-3 py-1.5 rounded-full self-start sm:self-auto">
+                    <span id="headerSwatchDot" class="w-5 h-5 rounded-full border border-slate-300 shadow-inner"></span>
+                    <span id="headerHexLabel" class="font-mono text-sm font-semibold text-slate-700">#FF0000</span>
+                </div>
+
+                <!-- Botão para baixar o app (arquivo HTML) no dispositivo -->
+                <button
+                    id="downloadAppBtn"
+                    type="button"
+                    class="px-3.5 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition active:scale-95"
+                    title="Baixar este app para abrir quando quiser"
+                >
+                    ↓ Baixar App
+                </button>
+            </div>
+        </div>
+        <!-- Aviso discreto exibido apenas quando um filtro de daltonismo está ativo -->
+        <div id="colorBlindBanner" class="hidden bg-amber-50 border-t border-amber-200 px-4 sm:px-6 py-2 text-center text-xs font-medium text-amber-800">
+            Modo de simulação ativo: <strong id="colorBlindModeLabel"></strong>. As amostras mostram a percepção simulada, mas os códigos copiados permanecem os originais.
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 flex-1 space-y-8">
+
+        <!-- Seção Superior: Círculo Cromático + Ficha Técnica -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+            <!-- Coluna Esquerda: Círculo Cromático Interativo -->
+            <div class="lg:col-span-5 bg-white p-6 rounded-3xl shadow-sm border border-slate-200 flex flex-col items-center gap-6">
+                <div class="w-full flex items-center justify-between">
+                    <h2 class="text-base font-semibold text-slate-900">Círculo Cromático</h2>
+                    <span class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
+                        Arraste para escolher
+                    </span>
+                </div>
+
+                <!-- Container responsivo do Canvas -->
+                <div id="wheelContainer" class="relative w-full max-w-[320px] aspect-square flex items-center justify-center">
+                    <canvas id="colorWheel" class="w-full h-full rounded-full shadow-md"></canvas>
+                </div>
+
+                <!-- Controle de Luminosidade (Lightness) -->
+                <div class="w-full space-y-2">
+                    <div class="flex justify-between text-xs font-medium text-slate-600">
+                        <label for="lightnessSlider">Luminosidade (Brilho)</label>
+                        <span id="lightnessValue" class="font-mono">50%</span>
+                    </div>
+                    <input
+                        type="range"
+                        id="lightnessSlider"
+                        min="10"
+                        max="90"
+                        value="50"
+                        class="lightness-slider w-full"
+                        aria-label="Ajustar luminosidade da cor"
+                    >
+                </div>
+
+                <!-- Entrada manual de código HEX -->
+                <div class="w-full pt-2 border-t border-slate-100 space-y-2">
+                    <label for="hexInput" class="block text-xs font-semibold text-slate-600">
+                        Buscar por código HEX
+                    </label>
+                    <div class="flex gap-2">
+                        <input
+                            type="text"
+                            id="hexInput"
+                            maxlength="7"
+                            placeholder="#FF0000"
+                            class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 font-mono text-sm text-slate-800 uppercase focus:outline-none focus:ring-2 focus:ring-slate-400 focus:bg-white transition"
+                        >
+                        <button
+                            id="applyHexBtn"
+                            type="button"
+                            class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition active:scale-95"
+                        >
+                            Aplicar
+                        </button>
+                    </div>
+                    <p id="hexInputError" class="text-xs text-rose-600 hidden">
+                        Digite um código HEX válido (ex.: #3B82F6 ou #F00).
+                    </p>
+                </div>
+
+                <!-- Dica rápida de uso -->
+                <p class="text-xs text-slate-400 text-center">
+                    O centro representa cores neutras (baixa saturação) e as bordas representam cores puras (alta saturação).
+                </p>
+            </div>
+
+            <!-- Coluna Direita: Ficha Completa da Cor Selecionada -->
+            <div class="lg:col-span-7 bg-white p-6 rounded-3xl shadow-sm border border-slate-200 space-y-6">
+                <!-- Bloco de Destaque da Cor -->
+                <div id="selectedColorBanner" class="w-full h-36 sm:h-44 rounded-2xl shadow-inner border border-slate-200 flex flex-col justify-between p-5 transition-colors duration-100">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <span id="colorTempBadge" class="px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-md bg-white/80 text-slate-900 shadow-sm">
+                            Cor Quente
+                        </span>
+                        <span id="colorCategoryBadge" class="px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-md bg-white/80 text-slate-900 shadow-sm">
+                            Matiz Primária
+                        </span>
+                    </div>
+                    <div class="flex items-end justify-between">
+                        <span id="bannerHexText" class="text-2xl sm:text-3xl font-bold font-mono tracking-tight">
+                            #FF0000
+                        </span>
+                        <button
+                            id="copyMainColorBtn"
+                            class="px-4 py-2 rounded-xl text-xs font-semibold bg-white/90 hover:bg-white text-slate-900 shadow-sm transition active:scale-95"
+                        >
+                            Copiar HEX
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Códigos de Cor (Clicáveis para Copiar) -->
+                <div>
+                    <h3 class="text-sm font-semibold text-slate-900 mb-3">Códigos da Cor (clique para copiar)</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <button data-copy="hex" class="copy-code-btn text-left p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 transition">
+                            <span class="block text-[11px] uppercase tracking-wider font-semibold text-slate-400">HEX</span>
+                            <span id="codeHex" class="font-mono text-sm font-bold text-slate-800">#FF0000</span>
+                        </button>
+                        <button data-copy="rgb" class="copy-code-btn text-left p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 transition">
+                            <span class="block text-[11px] uppercase tracking-wider font-semibold text-slate-400">RGB</span>
+                            <span id="codeRgb" class="font-mono text-sm font-bold text-slate-800">rgb(255, 0, 0)</span>
+                        </button>
+                        <button data-copy="hsl" class="copy-code-btn text-left p-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 transition">
+                            <span class="block text-[11px] uppercase tracking-wider font-semibold text-slate-400">HSL</span>
+                            <span id="codeHsl" class="font-mono text-sm font-bold text-slate-800">hsl(0, 100%, 50%)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Análise e Sensações (Teoria das Cores) -->
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <h3 class="text-sm font-semibold text-slate-900">Psicologia e Uso em Projetos</h3>
+                        <span id="colorFamilyName" class="text-xs font-semibold text-slate-600 bg-white px-2.5 py-0.5 rounded-full border border-slate-200">
+                            Família dos Vermelhos
+                        </span>
+                    </div>
+                    <p id="colorDescription" class="text-sm text-slate-600 leading-relaxed">
+                        Transmite energia, paixão, urgência e destaque visual. Excelente para pontos focais, chamadas para ação e elementos principais em ilustrações.
+                    </p>
+                </div>
+
+                <!-- Recomendação rápida de contraste para texto -->
+                <div class="flex items-center justify-between p-4 rounded-2xl border border-slate-200 bg-white">
+                    <div>
+                        <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">Contraste Ideal</span>
+                        <span id="contrastRecommendation" class="text-sm font-medium text-slate-700">Use texto branco sobre esta cor</span>
+                    </div>
+                    <div id="contrastSampleBox" class="px-4 py-2 rounded-xl font-bold text-sm shadow-sm border border-slate-200">
+                        Aa
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Seção de Harmonias Cromáticas -->
+        <section class="space-y-4">
+            <div>
+                <h2 class="text-xl font-bold text-slate-900">Harmonias e Combinações</h2>
+                <p class="text-sm text-slate-500">
+                    Clique em qualquer amostra de cor abaixo para copiar seu código HEX.
+                </p>
+            </div>
+
+            <div id="harmoniesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Preenchido dinamicamente via JavaScript -->
+            </div>
+        </section>
+
+        <!-- Seção de Escala Monocromática (Luz, Sombra e Tons) -->
+        <section class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900">Escala de Luz e Sombra (Monocromática)</h2>
+                    <p class="text-sm text-slate-500">
+                        Ideal para criar profundidade, volume e iluminação consistente em desenhos e interfaces.
+                    </p>
+                </div>
+                <button
+                    id="saveMonoPaletteBtn"
+                    type="button"
+                    class="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition active:scale-95"
+                >
+                    ★ Salvar Escala
+                </button>
+            </div>
+            <div id="monochromaticStrip" class="grid grid-cols-3 sm:grid-cols-7 gap-3">
+                <!-- Preenchido dinamicamente via JavaScript -->
+            </div>
+        </section>
+
+        <!-- Seção de Paleta de Tons Pastéis -->
+        <section class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900">Paleta de Tons Pastéis</h2>
+                    <p class="text-sm text-slate-500">
+                        Versões suaves e delicadas da cor selecionada (baixa saturação e alta luminosidade).
+                    </p>
+                </div>
+                <button
+                    id="savePastelPaletteBtn"
+                    type="button"
+                    class="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition active:scale-95"
+                >
+                    ★ Salvar Pastéis
+                </button>
+            </div>
+            <div id="pastelStrip" class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <!-- Preenchido dinamicamente via JavaScript -->
+            </div>
+        </section>
+
+        <!-- Seção de Dicas de Composição (Fundo, Sobreposição e Sombra) -->
+        <section class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 space-y-5">
+            <div>
+                <h2 class="text-lg font-bold text-slate-900">Dicas de Composição (Fundo, Sobreposição e Sombra)</h2>
+                <p class="text-sm text-slate-500">
+                    Sugestões práticas usando a regra 60-30-10 e sombreamento harmônico para seus desenhos e projetos.
+                </p>
+            </div>
+            <div id="compositionTipsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Preenchido dinamicamente via JavaScript -->
+            </div>
+        </section>
+
+        <!-- Seção de Gerador de Gradientes -->
+        <section class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900">Gerador de Gradientes</h2>
+                    <p class="text-sm text-slate-500">
+                        Crie degradês harmônicos a partir da cor selecionada e copie o código CSS pronto.
+                    </p>
+                </div>
+                <button
+                    id="copyGradientCssBtn"
+                    type="button"
+                    class="self-start sm:self-auto px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition active:scale-95"
+                >
+                    Copiar CSS
+                </button>
+            </div>
+
+            <!-- Prévia Visual do Gradiente -->
+            <div id="gradientPreview" class="w-full h-36 sm:h-44 rounded-2xl border border-slate-200 shadow-inner transition-all duration-150"></div>
+
+            <!-- Controles do Gradiente -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                <!-- Tipo de Harmonia do Gradiente -->
+                <div class="md:col-span-4 space-y-1.5">
+                    <label for="gradientPreset" class="block text-xs font-semibold text-slate-600">
+                        Combinação
+                    </label>
+                    <select
+                        id="gradientPreset"
+                        class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400"
+                    >
+                        <option value="analogous">Análogo Suave (+35°)</option>
+                        <option value="complementary">Complementar Vibrante (+180°)</option>
+                        <option value="mono">Monocromático (Luz e Sombra)</option>
+                        <option value="pastel">Pastel Delicado</option>
+                    </select>
+                </div>
+
+                <!-- Estilo (Linear ou Radial) -->
+                <div class="md:col-span-3 space-y-1.5">
+                    <label for="gradientType" class="block text-xs font-semibold text-slate-600">
+                        Estilo
+                    </label>
+                    <select
+                        id="gradientType"
+                        class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-400"
+                    >
+                        <option value="linear">Linear</option>
+                        <option value="radial">Radial</option>
+                    </select>
+                </div>
+
+                <!-- Controle de Ângulo -->
+                <div class="md:col-span-3 space-y-1.5">
+                    <div class="flex justify-between text-xs font-semibold text-slate-600">
+                        <label for="gradientAngle">Ângulo</label>
+                        <span id="gradientAngleValue" class="font-mono">135°</span>
+                    </div>
+                    <input
+                        type="range"
+                        id="gradientAngle"
+                        min="0"
+                        max="360"
+                        value="135"
+                        class="w-full accent-slate-900 cursor-pointer"
+                    >
+                </div>
+
+                <!-- Botão Inverter -->
+                <div class="md:col-span-2">
+                    <button
+                        id="reverseGradientBtn"
+                        type="button"
+                        class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-800 transition active:scale-95"
+                    >
+                        ⇄ Inverter
+                    </button>
+                </div>
+            </div>
+
+            <!-- Código CSS Gerado -->
+            <div class="p-3.5 rounded-2xl bg-slate-900 text-slate-100 font-mono text-xs sm:text-sm overflow-x-auto">
+                <code id="gradientCssCode">background: linear-gradient(135deg, #FF0000, #FF9500);</code>
+            </div>
+        </section>
+
+        <!-- Seção de Paletas Favoritas Salvas no Dispositivo -->
+        <section class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900">Minhas Paletas Favoritas</h2>
+                    <p class="text-sm text-slate-500">
+                        Salvas automaticamente neste dispositivo. Você pode baixar cada paleta como imagem PNG.
+                    </p>
+                </div>
+                <span id="savedCountBadge" class="self-start sm:self-auto text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
+                    0 salvas
+                </span>
+            </div>
+
+            <div id="savedPalettesContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Preenchido dinamicamente via JavaScript -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Rodapé -->
+    <footer class="bg-white border-t border-slate-200 mt-12">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 text-center text-xs text-slate-500">
+            Estúdio de Teoria das Cores — Cálculos baseados no modelo HSL (Matiz, Saturação e Luminosidade).
+        </div>
+    </footer>
+
+    <script>
+        // ============================================================
+        // Estado Global da Aplicação
+        // ============================================================
+        const state = {
+            h: 0,    // Matiz (0 a 360 graus)
+            s: 100,  // Saturação (0 a 100%)
+            l: 50,   // Luminosidade (10 a 90%)
+            isDragging: false,
+            cvdMode: 'normal', // Modo de visão / daltonismo
+            gradientReversed: false
+        };
+
+        // Referências aos elementos do DOM
+        const wheelContainer = document.getElementById('wheelContainer');
+        const canvas = document.getElementById('colorWheel');
+        const ctx = canvas.getContext('2d');
+        const lightnessSlider = document.getElementById('lightnessSlider');
+        const lightnessValue = document.getElementById('lightnessValue');
+        const toast = document.getElementById('toast');
+        const hexInput = document.getElementById('hexInput');
+        const applyHexBtn = document.getElementById('applyHexBtn');
+        const hexInputError = document.getElementById('hexInputError');
+        const savedPalettesContainer = document.getElementById('savedPalettesContainer');
+        const savedCountBadge = document.getElementById('savedCountBadge');
+        const colorBlindSelect = document.getElementById('colorBlindSelect');
+        const colorBlindBanner = document.getElementById('colorBlindBanner');
+        const colorBlindModeLabel = document.getElementById('colorBlindModeLabel');
+        const gradientPreview = document.getElementById('gradientPreview');
+        const gradientPreset = document.getElementById('gradientPreset');
+        const gradientType = document.getElementById('gradientType');
+        const gradientAngle = document.getElementById('gradientAngle');
+        const gradientAngleValue = document.getElementById('gradientAngleValue');
+        const gradientCssCode = document.getElementById('gradientCssCode');
+        const reverseGradientBtn = document.getElementById('reverseGradientBtn');
+        const copyGradientCssBtn = document.getElementById('copyGradientCssBtn');
+        const STORAGE_KEY = 'estudio_cores_paletas_v1';
+
+        // ============================================================
+        // Funções de Conversão de Cores (Matemática HSL / RGB / HEX)
+        // ============================================================
+
+        /**
+         * Normaliza qualquer ângulo de matiz para o intervalo [0, 360).
+         */
+        function normalizeHue(hue) {
+            return ((hue % 360) + 360) % 360;
+        }
+
+        /**
+         * Converte HSL (h: 0-360, s: 0-100, l: 0-100) para RGB (0-255).
+         */
+        function hslToRgb(h, s, l) {
+            h = normalizeHue(h);
+            const sNorm = s / 100;
+            const lNorm = l / 100;
+
+            const c = (1 - Math.abs(2 * lNorm - 1)) * sNorm;
+            const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+            const m = lNorm - c / 2;
+
+            let rPrime = 0, gPrime = 0, bPrime = 0;
+
+            if (h >= 0 && h < 60) {
+                rPrime = c; gPrime = x; bPrime = 0;
+            } else if (h >= 60 && h < 120) {
+                rPrime = x; gPrime = c; bPrime = 0;
+            } else if (h >= 120 && h < 180) {
+                rPrime = 0; gPrime = c; bPrime = x;
+            } else if (h >= 180 && h < 240) {
+                rPrime = 0; gPrime = x; bPrime = c;
+            } else if (h >= 240 && h < 300) {
+                rPrime = x; gPrime = 0; bPrime = c;
+            } else {
+                rPrime = c; gPrime = 0; bPrime = x;
+            }
+
+            return {
+                r: Math.round((rPrime + m) * 255),
+                g: Math.round((gPrime + m) * 255),
+                b: Math.round((bPrime + m) * 255)
+            };
+        }
+
+        /**
+         * Converte RGB (0-255) para código hexadecimal (#RRGGBB).
+         */
+        function rgbToHex(r, g, b) {
+            const toHex = (value) => value.toString(16).padStart(2, '0').toUpperCase();
+            return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+        }
+
+        /**
+         * Atalho direto de HSL para HEX.
+         */
+        function hslToHex(h, s, l) {
+            const { r, g, b } = hslToRgb(h, s, l);
+            return rgbToHex(r, g, b);
+        }
+
+        /**
+         * Converte um código HEX (#RGB ou #RRGGBB) para RGB. Retorna null se inválido.
+         */
+        function hexToRgb(hex) {
+            let clean = hex.trim().replace('#', '');
+            if (clean.length === 3) {
+                clean = clean.split('').map((ch) => ch + ch).join('');
+            }
+            if (!/^[0-9A-Fa-f]{6}$/.test(clean)) {
+                return null;
+            }
+            return {
+                r: parseInt(clean.slice(0, 2), 16),
+                g: parseInt(clean.slice(2, 4), 16),
+                b: parseInt(clean.slice(4, 6), 16)
+            };
+        }
+
+        /**
+         * Converte RGB (0-255) para HSL (h: 0-360, s: 0-100, l: 0-100).
+         */
+        function rgbToHsl(r, g, b) {
+            const rNorm = r / 255;
+            const gNorm = g / 255;
+            const bNorm = b / 255;
+
+            const max = Math.max(rNorm, gNorm, bNorm);
+            const min = Math.min(rNorm, gNorm, bNorm);
+            const delta = max - min;
+
+            let h = 0;
+            let s = 0;
+            const l = (max + min) / 2;
+
+            if (delta !== 0) {
+                s = l > 0.5 ? delta / (2 - max - min) : delta / (max + min);
+                if (max === rNorm) {
+                    h = ((gNorm - bNorm) / delta + (gNorm < bNorm ? 6 : 0));
+                } else if (max === gNorm) {
+                    h = ((bNorm - rNorm) / delta + 2);
+                } else {
+                    h = ((rNorm - gNorm) / delta + 4);
+                }
+                h *= 60;
+            }
+
+            return {
+                h: normalizeHue(h),
+                s: s * 100,
+                l: Math.min(90, Math.max(10, l * 100))
+            };
+        }
+
+        /**
+         * Calcula a luminância relativa aproximada para decidir entre texto preto ou branco.
+         */
+        function getBestTextColor(r, g, b) {
+            const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+            return brightness >= 145 ? '#0F172A' : '#FFFFFF';
+        }
+
+        // ============================================================
+        // Simulação de Daltonismo (Matrizes de Conversão RGB)
+        // ============================================================
+
+        const CVD_MATRICES = {
+            protanopia: [
+                0.567, 0.433, 0.000,
+                0.558, 0.442, 0.000,
+                0.000, 0.242, 0.758
+            ],
+            deuteranopia: [
+                0.625, 0.375, 0.000,
+                0.700, 0.300, 0.000,
+                0.000, 0.300, 0.700
+            ],
+            tritanopia: [
+                0.950, 0.050, 0.000,
+                0.000, 0.433, 0.567,
+                0.000, 0.475, 0.525
+            ],
+            achromatopsia: [
+                0.299, 0.587, 0.114,
+                0.299, 0.587, 0.114,
+                0.299, 0.587, 0.114
+            ]
+        };
+
+        /**
+         * Aplica a simulação de daltonismo sobre uma cor RGB.
+         */
+        function simulateCvdRgb(r, g, b, mode = state.cvdMode) {
+            const matrix = CVD_MATRICES[mode];
+            if (!matrix) {
+                return { r, g, b };
+            }
+            const clamp = (val) => Math.max(0, Math.min(255, Math.round(val)));
+            return {
+                r: clamp(r * matrix[0] + g * matrix[1] + b * matrix[2]),
+                g: clamp(r * matrix[3] + g * matrix[4] + b * matrix[5]),
+                b: clamp(r * matrix[6] + g * matrix[7] + b * matrix[8])
+            };
+        }
+
+        /**
+         * Retorna o HEX simulado (para exibição visual) a partir de HSL.
+         */
+        function getDisplayHexFromHsl(h, s, l) {
+            const rgb = hslToRgb(h, s, l);
+            const sim = simulateCvdRgb(rgb.r, rgb.g, rgb.b);
+            return rgbToHex(sim.r, sim.g, sim.b);
+        }
+
+        /**
+         * Retorna o HEX simulado (para exibição visual) a partir de um HEX original.
+         */
+        function getDisplayHex(hex) {
+            const rgb = hexToRgb(hex);
+            if (!rgb) return hex;
+            const sim = simulateCvdRgb(rgb.r, rgb.g, rgb.b);
+            return rgbToHex(sim.r, sim.g, sim.b);
+        }
+
+        // ============================================================
+        // Análise de Teoria das Cores (Classificação e Psicologia)
+        // ============================================================
+
+        function getColorAnalysis(h, s) {
+            if (s < 12) {
+                return {
+                    family: 'Neutro / Acromático',
+                    temp: 'Cor Neutra',
+                    category: 'Base Neutra',
+                    description: 'Cores neutras trazem equilíbrio, sofisticação e descanso visual. Funcionam muito bem como fundo para destacar cores mais vibrantes.'
+                };
+            }
+
+            const hue = normalizeHue(h);
+            const isWarm = (hue >= 0 && hue < 150) || hue >= 300;
+            const temp = isWarm ? 'Cor Quente' : 'Cor Fria';
+
+            // Classificação clássica aproximada pelo ângulo
+            let category = 'Terciária';
+            if ((hue >= 345 || hue < 15) || (hue >= 105 && hue < 135) || (hue >= 225 && hue < 255)) {
+                category = 'Primária (RGB)';
+            } else if ((hue >= 45 && hue < 75) || (hue >= 165 && hue < 195) || (hue >= 285 && hue < 315)) {
+                category = 'Secundária (RGB)';
+            }
+
+            if (hue >= 345 || hue < 15) {
+                return {
+                    family: 'Família dos Vermelhos',
+                    temp: 'Cor Quente',
+                    category,
+                    description: 'Transmite energia, paixão, força e urgência. Excelente para pontos focais, chamadas para ação e elementos de destaque em desenhos.'
+                };
+            } else if (hue < 45) {
+                return {
+                    family: 'Família dos Laranjas',
+                    temp: 'Cor Quente',
+                    category,
+                    description: 'Evoca criatividade, entusiasmo e calor humano. Funciona muito bem para atrair atenção de forma mais amigável que o vermelho.'
+                };
+            } else if (hue < 75) {
+                return {
+                    family: 'Família dos Amarelos',
+                    temp: 'Cor Quente',
+                    category,
+                    description: 'Associada à luz, otimismo e clareza mental. Ótima para iluminar composições, mas exige cuidado com contraste em fundos claros.'
+                };
+            } else if (hue < 165) {
+                return {
+                    family: 'Família dos Verdes',
+                    temp: hue < 120 ? 'Quente / Equilibrada' : 'Cor Fria',
+                    category,
+                    description: 'Remete à natureza, equilíbrio, frescor e crescimento. Muito versátil tanto para cenários orgânicos quanto para estados positivos em interfaces.'
+                };
+            } else if (hue < 200) {
+                return {
+                    family: 'Família dos Cianos / Turquesas',
+                    temp: 'Cor Fria',
+                    category,
+                    description: 'Combina a calma do azul com o frescor do verde. Passa sensação de limpeza, modernidade, água e tecnologia.'
+                };
+            } else if (hue < 255) {
+                return {
+                    family: 'Família dos Azuis',
+                    temp: 'Cor Fria',
+                    category,
+                    description: 'Transmite confiança, serenidade, foco e profundidade. Ideal para fundos de paisagens, sombras frias e projetos profissionais.'
+                };
+            } else if (hue < 300) {
+                return {
+                    family: 'Família dos Violetas / Roxos',
+                    temp: 'Cor Fria',
+                    category,
+                    description: 'Relacionada à imaginação, mistério e sofisticação. Excelente para criar atmosferas mágicas, sombras ricas e detalhes artísticos.'
+                };
+            } else {
+                return {
+                    family: 'Família dos Magentas / Rosas',
+                    temp: 'Cor Quente',
+                    category,
+                    description: 'Expressa sensibilidade, criatividade e autenticidade. Destaca-se facilmente ao lado de verdes, azuis escuros e tons neutros.'
+                };
+            }
+        }
+
+        // ============================================================
+        // Renderização do Círculo Cromático em Canvas HTML5
+        // ============================================================
+
+        function resizeAndDrawWheel() {
+            const rect = wheelContainer.getBoundingClientRect();
+            const size = Math.max(200, Math.floor(rect.width));
+            const dpr = window.devicePixelRatio || 1;
+
+            canvas.width = size * dpr;
+            canvas.height = size * dpr;
+            canvas.style.width = `${size}px`;
+            canvas.style.height = `${size}px`;
+
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            drawColorWheel(size);
+        }
+
+        function drawColorWheel(size) {
+            const center = size / 2;
+            const radius = size / 2 - 4;
+
+            ctx.clearRect(0, 0, size, size);
+
+            // Desenha os 360 graus do círculo usando gradientes radiais suaves
+            for (let angle = 0; angle < 360; angle += 1) {
+                const startAngle = ((angle - 1) * Math.PI) / 180;
+                const endAngle = ((angle + 1) * Math.PI) / 180;
+
+                ctx.beginPath();
+                ctx.moveTo(center, center);
+                ctx.arc(center, center, radius, startAngle, endAngle);
+                ctx.closePath();
+
+                const gradient = ctx.createRadialGradient(center, center, 0, center, center, radius);
+                gradient.addColorStop(0, getDisplayHexFromHsl(angle, 0, state.l));
+                gradient.addColorStop(1, getDisplayHexFromHsl(angle, 100, state.l));
+
+                ctx.fillStyle = gradient;
+                ctx.fill();
+            }
+
+            // Desenha o marcador da cor selecionada
+            const rad = (state.h * Math.PI) / 180;
+            const dist = (state.s / 100) * radius;
+            const markerX = center + Math.cos(rad) * dist;
+            const markerY = center + Math.sin(rad) * dist;
+
+            // Sombra e contorno do marcador
+            ctx.beginPath();
+            ctx.arc(markerX, markerY, 10, 0, Math.PI * 2);
+            ctx.fillStyle = getDisplayHexFromHsl(state.h, state.s, state.l);
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(markerX, markerY, 12, 0, Math.PI * 2);
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.7)';
+            ctx.stroke();
+        }
+
+        // ============================================================
+        // Atualização de Interface (Ficha Técnica e Harmonias)
+        // ============================================================
+
+        function updateUI() {
+            const { h, s, l } = state;
+            const rgb = hslToRgb(h, s, l);
+            const hex = rgbToHex(rgb.r, rgb.g, rgb.b);
+            const simRgb = simulateCvdRgb(rgb.r, rgb.g, rgb.b);
+            const displayHex = rgbToHex(simRgb.r, simRgb.g, simRgb.b);
+            const textColor = getBestTextColor(simRgb.r, simRgb.g, simRgb.b);
+            const analysis = getColorAnalysis(h, s);
+
+            // Atualiza cabeçalho
+            document.getElementById('headerSwatchDot').style.backgroundColor = displayHex;
+            document.getElementById('headerHexLabel').textContent = hex;
+
+            // Atualiza banner principal
+            const banner = document.getElementById('selectedColorBanner');
+            banner.style.backgroundColor = displayHex;
+            const bannerHexText = document.getElementById('bannerHexText');
+            bannerHexText.textContent = hex;
+            bannerHexText.style.color = textColor;
+
+            document.getElementById('colorTempBadge').textContent = analysis.temp;
+            document.getElementById('colorCategoryBadge').textContent = analysis.category;
+
+            // Atualiza códigos copiáveis
+            document.getElementById('codeHex').textContent = hex;
+            document.getElementById('codeRgb').textContent = `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`;
+            document.getElementById('codeHsl').textContent = `hsl(${Math.round(h)}, ${Math.round(s)}%, ${Math.round(l)}%)`;
+
+            // Mantém o campo de busca HEX sincronizado quando o usuário não está digitando nele
+            if (document.activeElement !== hexInput) {
+                hexInput.value = hex;
+                hexInputError.classList.add('hidden');
+            }
+
+            // Atualiza descrição e psicologia
+            document.getElementById('colorFamilyName').textContent = analysis.family;
+            document.getElementById('colorDescription').textContent = analysis.description;
+
+            // Atualiza contraste recomendado
+            const contrastBox = document.getElementById('contrastSampleBox');
+            contrastBox.style.backgroundColor = displayHex;
+            contrastBox.style.color = textColor;
+            document.getElementById('contrastRecommendation').textContent =
+                textColor === '#FFFFFF'
+                    ? 'Use texto branco sobre esta cor para melhor leitura.'
+                    : 'Use texto escuro sobre esta cor para melhor leitura.';
+
+            // Atualiza gradiente do slider de luminosidade
+            lightnessValue.textContent = `${Math.round(l)}%`;
+            lightnessSlider.style.background = `linear-gradient(to right, ${getDisplayHexFromHsl(h, s, 10)}, ${getDisplayHexFromHsl(h, s, 50)}, ${getDisplayHexFromHsl(h, s, 90)})`;
+
+            // Redesenha o círculo com o marcador na posição atual
+            const rect = wheelContainer.getBoundingClientRect();
+            if (rect.width > 0) {
+                drawColorWheel(Math.floor(rect.width));
+            }
+
+            renderHarmonies(h, s, l);
+            renderMonochromaticStrip(h, s);
+            renderPastelPalette(h, s);
+            renderCompositionTips(h, s, l);
+            renderGradientGenerator(h, s, l);
+            renderSavedPalettes();
+        }
+
+        function createSwatchButton(colorH, colorS, colorL, label) {
+            const hex = hslToHex(colorH, colorS, colorL);
+            const rgb = hslToRgb(colorH, colorS, colorL);
+            const simRgb = simulateCvdRgb(rgb.r, rgb.g, rgb.b);
+            const displayHex = rgbToHex(simRgb.r, simRgb.g, simRgb.b);
+            const textColor = getBestTextColor(simRgb.r, simRgb.g, simRgb.b);
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'swatch-card flex-1 min-w-[72px] rounded-2xl overflow-hidden border border-slate-200 bg-white text-left focus:outline-none focus:ring-2 focus:ring-slate-400';
+            btn.innerHTML = `
+                <div class="h-16 sm:h-20 w-full flex items-end p-2" style="background-color: ${displayHex};">
+                    <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-black/20 backdrop-blur-sm" style="color: ${textColor};">
+                        ${label}
+                    </span>
+                </div>
+                <div class="p-2 text-center">
+                    <span class="font-mono text-xs font-semibold text-slate-700">${hex}</span>
+                </div>
+            `;
+            btn.addEventListener('click', () => copyToClipboard(hex));
+            return btn;
+        }
+
+        function renderHarmonies(h, s, l) {
+            const container = document.getElementById('harmoniesGrid');
+            container.innerHTML = '';
+
+            const harmonies = [
+                {
+                    title: 'Complementar (Oposta)',
+                    subtitle: 'Máximo contraste e impacto visual. A cor oposta está a 180° no círculo.',
+                    colors: [
+                        { h: h, s, l, label: 'Base' },
+                        { h: h + 180, s, l, label: '+180°' }
+                    ]
+                },
+                {
+                    title: 'Análogas',
+                    subtitle: 'Cores vizinhas que criam sensação natural, suave e harmoniosa.',
+                    colors: [
+                        { h: h - 30, s, l, label: '-30°' },
+                        { h: h, s, l, label: 'Base' },
+                        { h: h + 30, s, l, label: '+30°' }
+                    ]
+                },
+                {
+                    title: 'Tríade',
+                    subtitle: 'Três cores equidistantes (120°). Ótima para composições vibrantes e equilibradas.',
+                    colors: [
+                        { h: h, s, l, label: 'Base' },
+                        { h: h + 120, s, l, label: '+120°' },
+                        { h: h + 240, s, l, label: '+240°' }
+                    ]
+                },
+                {
+                    title: 'Complementar Dividida',
+                    subtitle: 'Usa as duas vizinhas da cor oposta. Mantém bom contraste com menos tensão.',
+                    colors: [
+                        { h: h, s, l, label: 'Base' },
+                        { h: h + 150, s, l, label: '+150°' },
+                        { h: h + 210, s, l, label: '+210°' }
+                    ]
+                },
+                {
+                    title: 'Tetrádica (Quadrado)',
+                    subtitle: 'Quatro cores igualmente espaçadas (90°). Ideal quando há uma cor dominante e três de apoio.',
+                    colors: [
+                        { h: h, s, l, label: 'Base' },
+                        { h: h + 90, s, l, label: '+90°' },
+                        { h: h + 180, s, l, label: '+180°' },
+                        { h: h + 270, s, l, label: '+270°' }
+                    ]
+                }
+            ];
+
+            harmonies.forEach((harmony) => {
+                const card = document.createElement('div');
+                card.className = 'bg-white p-5 rounded-3xl shadow-sm border border-slate-200 flex flex-col gap-4';
+
+                const headerRow = document.createElement('div');
+                headerRow.className = 'flex items-start justify-between gap-3';
+                headerRow.innerHTML = `
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">${harmony.title}</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">${harmony.subtitle}</p>
+                    </div>
+                `;
+
+                const saveBtn = document.createElement('button');
+                saveBtn.type = 'button';
+                saveBtn.className = 'shrink-0 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition active:scale-95';
+                saveBtn.textContent = '★ Salvar';
+                saveBtn.addEventListener('click', () => {
+                    const hexList = harmony.colors.map((c) => hslToHex(c.h, c.s, c.l));
+                    savePalette(harmony.title, hexList);
+                });
+
+                headerRow.appendChild(saveBtn);
+                card.appendChild(headerRow);
+
+                const row = document.createElement('div');
+                row.className = 'flex flex-wrap gap-2.5';
+                harmony.colors.forEach((c) => {
+                    row.appendChild(createSwatchButton(c.h, c.s, c.l, c.label));
+                });
+
+                card.appendChild(row);
+                container.appendChild(card);
+            });
+        }
+
+        function renderMonochromaticStrip(h, s) {
+            const strip = document.getElementById('monochromaticStrip');
+            strip.innerHTML = '';
+
+            const levels = [
+                { l: 15, label: '15%' },
+                { l: 28, label: '28%' },
+                { l: 40, label: '40%' },
+                { l: 50, label: '50%' },
+                { l: 64, label: '64%' },
+                { l: 78, label: '78%' },
+                { l: 90, label: '90%' }
+            ];
+
+            levels.forEach((lvl) => {
+                strip.appendChild(createSwatchButton(h, s, lvl.l, lvl.label));
+            });
+        }
+
+        function getPastelColors(h, s) {
+            const baseS = Math.min(Math.max(s * 0.45, 22), 48);
+            return [
+                { h: h - 18, s: baseS, l: 86, label: 'Vizinha' },
+                { h: h, s: baseS * 0.85, l: 92, label: 'Muito Suave' },
+                { h: h, s: baseS, l: 84, label: 'Pastel Base' },
+                { h: h, s: Math.min(baseS + 10, 58), l: 76, label: 'Pastel Rico' },
+                { h: h + 18, s: baseS, l: 86, label: 'Vizinha' }
+            ];
+        }
+
+        function renderPastelPalette(h, s) {
+            const strip = document.getElementById('pastelStrip');
+            strip.innerHTML = '';
+
+            getPastelColors(h, s).forEach((c) => {
+                strip.appendChild(createSwatchButton(c.h, c.s, c.l, c.label));
+            });
+        }
+
+        function renderCompositionTips(h, s, l) {
+            const grid = document.getElementById('compositionTipsGrid');
+            grid.innerHTML = '';
+
+            // Calcula cores sugeridas para fundo, sobreposição e sombra harmônica
+            const bgColor = { h: h, s: Math.min(s * 0.25, 20), l: 95 };
+            const overlayColor = { h: h + 180, s: Math.min(s, 85), l: Math.max(Math.min(l, 55), 35) };
+            // Desloca o matiz levemente para o lado frio/escuro para uma sombra mais natural
+            const shadowHue = ((h >= 0 && h < 180) ? h - 25 : h + 25);
+            const shadowColor = { h: shadowHue, s: Math.min(Math.max(s * 0.85, 25), 75), l: Math.max(l * 0.38, 16) };
+
+            const tips = [
+                {
+                    role: 'Fundo (60%)',
+                    title: 'Área de Respiro',
+                    description: 'Um tom bem claro e dessaturado da mesma família mantém a unidade visual sem cansar os olhos nem disputar atenção com o assunto principal.',
+                    color: bgColor
+                },
+                {
+                    role: 'Sobreposição / Destaque (10%)',
+                    title: 'Ponto Focal',
+                    description: 'A cor oposta em equilíbrio destaca botões, acessórios, olhos de personagens ou elementos que precisam saltar imediatamente aos olhos.',
+                    color: overlayColor
+                },
+                {
+                    role: 'Sombra / Profundidade (30%)',
+                    title: 'Sombreamento Natural',
+                    description: 'Em vez de usar apenas preto puro, desloque levemente o matiz e reduza o brilho. Isso cria volume mais rico e realista em ilustrações.',
+                    color: shadowColor
+                }
+            ];
+
+            tips.forEach((tip) => {
+                const hex = hslToHex(tip.color.h, tip.color.s, tip.color.l);
+                const rgb = hslToRgb(tip.color.h, tip.color.s, tip.color.l);
+                const simRgb = simulateCvdRgb(rgb.r, rgb.g, rgb.b);
+                const displayHex = rgbToHex(simRgb.r, simRgb.g, simRgb.b);
+                const textColor = getBestTextColor(simRgb.r, simRgb.g, simRgb.b);
+
+                const card = document.createElement('div');
+                card.className = 'p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col gap-3';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">${tip.role}</span>
+                    </div>
+                    <button type="button" class="w-full h-16 rounded-xl border border-black/10 flex items-center justify-between px-4 transition hover:opacity-95 active:scale-[0.99]" style="background-color: ${displayHex}; color: ${textColor};">
+                        <span class="text-sm font-bold">${tip.title}</span>
+                        <span class="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-black/20">${hex}</span>
+                    </button>
+                    <p class="text-xs text-slate-600 leading-relaxed">${tip.description}</p>
+                `;
+
+                card.querySelector('button').addEventListener('click', () => copyToClipboard(hex));
+                grid.appendChild(card);
+            });
+        }
+
+        function renderGradientGenerator(h, s, l) {
+            const preset = gradientPreset.value;
+            const type = gradientType.value;
+            const angle = Number(gradientAngle.value);
+            gradientAngleValue.textContent = `${angle}°`;
+            gradientAngle.disabled = type === 'radial';
+
+            let colorA = { h, s, l };
+            let colorB = { h: h + 35, s, l };
+
+            if (preset === 'complementary') {
+                colorB = { h: h + 180, s, l };
+            } else if (preset === 'mono') {
+                colorA = { h, s, l: Math.max(18, l - 22) };
+                colorB = { h, s, l: Math.min(88, l + 22) };
+            } else if (preset === 'pastel') {
+                const softS = Math.min(Math.max(s * 0.45, 25), 50);
+                colorA = { h, s: softS, l: 84 };
+                colorB = { h: h + 45, s: softS, l: 88 };
+            }
+
+            if (state.gradientReversed) {
+                const temp = colorA;
+                colorA = colorB;
+                colorB = temp;
+            }
+
+            const realHexA = hslToHex(colorA.h, colorA.s, colorA.l);
+            const realHexB = hslToHex(colorB.h, colorB.s, colorB.l);
+            const dispHexA = getDisplayHexFromHsl(colorA.h, colorA.s, colorA.l);
+            const dispHexB = getDisplayHexFromHsl(colorB.h, colorB.s, colorB.l);
+
+            const cssReal = type === 'radial'
+                ? `radial-gradient(circle, ${realHexA}, ${realHexB})`
+                : `linear-gradient(${angle}deg, ${realHexA}, ${realHexB})`;
+            const cssDisplay = type === 'radial'
+                ? `radial-gradient(circle, ${dispHexA}, ${dispHexB})`
+                : `linear-gradient(${angle}deg, ${dispHexA}, ${dispHexB})`;
+
+            gradientPreview.style.background = cssDisplay;
+            gradientCssCode.textContent = `background: ${cssReal};`;
+        }
+
+        // ============================================================
+        // Paletas Favoritas (localStorage + Exportação em PNG)
+        // ============================================================
+
+        function loadSavedPalettes() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : [];
+            } catch (err) {
+                return [];
+            }
+        }
+
+        function persistPalettes(palettes) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(palettes));
+            } catch (err) {
+                showToast('Não foi possível salvar no armazenamento local.');
+            }
+        }
+
+        function savePalette(name, colors) {
+            const palettes = loadSavedPalettes();
+            const newPalette = {
+                id: Date.now().toString(),
+                name,
+                colors,
+                createdAt: new Date().toLocaleDateString('pt-BR')
+            };
+            palettes.unshift(newPalette);
+            persistPalettes(palettes);
+            renderSavedPalettes();
+            showToast(`Paleta "${name}" salva!`);
+        }
+
+        function deletePalette(id) {
+            const palettes = loadSavedPalettes().filter((p) => p.id !== id);
+            persistPalettes(palettes);
+            renderSavedPalettes();
+            showToast('Paleta removida.');
+        }
+
+        /**
+         * Gera uma imagem PNG organizada com os cartões da paleta e faz o download.
+         */
+        function downloadPaletteAsPng(palette) {
+            const cardWidth = 900;
+            const cardHeight = 320;
+            const padding = 40;
+            const gap = 16;
+
+            const exportCanvas = document.createElement('canvas');
+            exportCanvas.width = cardWidth;
+            exportCanvas.height = cardHeight;
+            const ectx = exportCanvas.getContext('2d');
+
+            // Fundo branco elegante
+            ectx.fillStyle = '#FFFFFF';
+            ectx.fillRect(0, 0, cardWidth, cardHeight);
+
+            // Borda sutil
+            ectx.strokeStyle = '#E2E8F0';
+            ectx.lineWidth = 4;
+            ectx.strokeRect(2, 2, cardWidth - 4, cardHeight - 4);
+
+            // Título e data
+            ectx.fillStyle = '#0F172A';
+            ectx.font = 'bold 26px Inter, sans-serif';
+            ectx.fillText(palette.name, padding, 58);
+
+            ectx.fillStyle = '#64748B';
+            ectx.font = '15px Inter, sans-serif';
+            ectx.fillText(`Estúdio de Teoria das Cores • ${palette.createdAt}`, padding, 84);
+
+            // Desenha cada cor da paleta
+            const count = palette.colors.length;
+            const availableWidth = cardWidth - padding * 2 - gap * (count - 1);
+            const swatchWidth = availableWidth / count;
+            const swatchHeight = 140;
+            const startY = 112;
+
+            palette.colors.forEach((hex, index) => {
+                const x = padding + index * (swatchWidth + gap);
+                ectx.fillStyle = hex;
+                ectx.beginPath();
+                ectx.roundRect(x, startY, swatchWidth, swatchHeight, 14);
+                ectx.fill();
+
+                ectx.fillStyle = '#1E293B';
+                ectx.font = 'bold 16px monospace';
+                ectx.textAlign = 'center';
+                ectx.fillText(hex, x + swatchWidth / 2, startY + swatchHeight + 30);
+            });
+
+            ectx.textAlign = 'left';
+
+            const link = document.createElement('a');
+            const safeName = palette.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+            link.download = `paleta-${safeName}.png`;
+            link.href = exportCanvas.toDataURL('image/png');
+            link.click();
+            showToast('Imagem PNG baixada!');
+        }
+
+        function renderSavedPalettes() {
+            const palettes = loadSavedPalettes();
+            savedCountBadge.textContent = `${palettes.length} ${palettes.length === 1 ? 'salva' : 'salvas'}`;
+            savedPalettesContainer.innerHTML = '';
+
+            if (palettes.length === 0) {
+                savedPalettesContainer.innerHTML = `
+                    <div class="md:col-span-2 p-8 rounded-2xl border border-dashed border-slate-300 text-center text-sm text-slate-400">
+                        Você ainda não salvou nenhuma paleta. Clique em <strong>★ Salvar</strong> em qualquer harmonia ou na escala monocromática.
+                    </div>
+                `;
+                return;
+            }
+
+            palettes.forEach((palette) => {
+                const card = document.createElement('div');
+                card.className = 'p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col gap-3';
+
+                const colorStripHtml = palette.colors
+                    .map((hex) => `<div class="flex-1 h-12 rounded-lg border border-black/10" style="background-color: ${getDisplayHex(hex)};" title="${hex}"></div>`)
+                    .join('');
+
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">${palette.name}</h3>
+                            <p class="text-[11px] text-slate-500">${palette.createdAt} • ${palette.colors.join(', ')}</p>
+                        </div>
+                    </div>
+                    <div class="flex gap-1.5">${colorStripHtml}</div>
+                `;
+
+                const actionsRow = document.createElement('div');
+                actionsRow.className = 'flex flex-wrap gap-2 pt-1';
+
+                const copyAllBtn = document.createElement('button');
+                copyAllBtn.type = 'button';
+                copyAllBtn.className = 'px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 transition';
+                copyAllBtn.textContent = 'Copiar HEX';
+                copyAllBtn.addEventListener('click', () => copyToClipboard(palette.colors.join(', ')));
+
+                const downloadBtn = document.createElement('button');
+                downloadBtn.type = 'button';
+                downloadBtn.className = 'px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white transition';
+                downloadBtn.textContent = 'Baixar PNG';
+                downloadBtn.addEventListener('click', () => downloadPaletteAsPng(palette));
+
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'px-3 py-1.5 rounded-lg bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-xs font-semibold text-rose-600 transition ml-auto';
+                removeBtn.textContent = 'Remover';
+                removeBtn.addEventListener('click', () => deletePalette(palette.id));
+
+                actionsRow.appendChild(copyAllBtn);
+                actionsRow.appendChild(downloadBtn);
+                actionsRow.appendChild(removeBtn);
+
+                card.appendChild(actionsRow);
+                savedPalettesContainer.appendChild(card);
+            });
+        }
+
+        // ============================================================
+        // Cópia para a Área de Transferência (Compatível com iFrame)
+        // ============================================================
+
+        let toastTimer = null;
+
+        function showToast(message) {
+            toast.textContent = message;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 1800);
+        }
+
+        function copyToClipboard(text) {
+            try {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                showToast(`Copiado: ${text}`);
+            } catch (err) {
+                showToast('Não foi possível copiar automaticamente.');
+            }
+        }
+
+        // ============================================================
+        // Interação com o Círculo Cromático (Mouse e Toque)
+        // ============================================================
+
+        function pickColorFromPointer(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            const radius = rect.width / 2 - 4;
+
+            const dx = clientX - centerX;
+            const dy = clientY - centerY;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+
+            // Calcula o ângulo em graus (0 a 360)
+            let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+            angle = normalizeHue(angle);
+
+            // Calcula a saturação limitada à borda do círculo
+            const clampedDistance = Math.min(distance, radius);
+            const saturation = (clampedDistance / radius) * 100;
+
+            state.h = angle;
+            state.s = saturation;
+            updateUI();
+        }
+
+        // Eventos de Mouse
+        canvas.addEventListener('mousedown', (e) => {
+            state.isDragging = true;
+            pickColorFromPointer(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!state.isDragging) return;
+            pickColorFromPointer(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('mouseup', () => {
+            state.isDragging = false;
+        });
+
+        // Eventos de Toque (Celulares e Tablets)
+        canvas.addEventListener('touchstart', (e) => {
+            state.isDragging = true;
+            const touch = e.touches[0];
+            pickColorFromPointer(touch.clientX, touch.clientY);
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (!state.isDragging) return;
+            const touch = e.touches[0];
+            pickColorFromPointer(touch.clientX, touch.clientY);
+        }, { passive: true });
+
+        window.addEventListener('touchend', () => {
+            state.isDragging = false;
+        });
+
+        // Slider de luminosidade
+        lightnessSlider.addEventListener('input', (e) => {
+            state.l = Number(e.target.value);
+            updateUI();
+        });
+
+        // Seletor de modo de daltonismo
+        colorBlindSelect.addEventListener('change', (e) => {
+            state.cvdMode = e.target.value;
+            if (state.cvdMode === 'normal') {
+                colorBlindBanner.classList.add('hidden');
+            } else {
+                const selectedOption = e.target.options[e.target.selectedIndex];
+                colorBlindModeLabel.textContent = selectedOption.text;
+                colorBlindBanner.classList.remove('hidden');
+            }
+            updateUI();
+        });
+
+        // Controles do Gerador de Gradientes
+        gradientPreset.addEventListener('change', () => renderGradientGenerator(state.h, state.s, state.l));
+        gradientType.addEventListener('change', () => renderGradientGenerator(state.h, state.s, state.l));
+        gradientAngle.addEventListener('input', () => renderGradientGenerator(state.h, state.s, state.l));
+        reverseGradientBtn.addEventListener('click', () => {
+            state.gradientReversed = !state.gradientReversed;
+            renderGradientGenerator(state.h, state.s, state.l);
+        });
+        copyGradientCssBtn.addEventListener('click', () => {
+            copyToClipboard(gradientCssCode.textContent);
+        });
+
+        // Busca manual por código HEX
+        function applyManualHex() {
+            const rgb = hexToRgb(hexInput.value);
+            if (!rgb) {
+                hexInputError.classList.remove('hidden');
+                return;
+            }
+            hexInputError.classList.add('hidden');
+            const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+            state.h = hsl.h;
+            state.s = hsl.s;
+            state.l = hsl.l;
+            lightnessSlider.value = Math.round(hsl.l);
+            hexInput.value = rgbToHex(rgb.r, rgb.g, rgb.b);
+            updateUI();
+        }
+
+        applyHexBtn.addEventListener('click', applyManualHex);
+        hexInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                applyManualHex();
+            }
+        });
+
+        // Salvar escala monocromática
+        document.getElementById('saveMonoPaletteBtn').addEventListener('click', () => {
+            const levels = [15, 28, 40, 50, 64, 78, 90];
+            const hexList = levels.map((lvl) => hslToHex(state.h, state.s, lvl));
+            savePalette(`Monocromática (${hslToHex(state.h, state.s, state.l)})`, hexList);
+        });
+
+        // Salvar paleta de tons pastéis
+        document.getElementById('savePastelPaletteBtn').addEventListener('click', () => {
+            const hexList = getPastelColors(state.h, state.s).map((c) => hslToHex(c.h, c.s, c.l));
+            savePalette(`Tons Pastéis (${hslToHex(state.h, state.s, state.l)})`, hexList);
+        });
+
+        // Baixar uma cópia local do app (.html) sem o botão de download
+        document.getElementById('downloadAppBtn').addEventListener('click', () => {
+            try {
+                const clone = document.documentElement.cloneNode(true);
+                const downloadBtnClone = clone.querySelector('#downloadAppBtn');
+                if (downloadBtnClone) {
+                    downloadBtnClone.remove();
+                }
+                const htmlContent = '<!DOCTYPE html>\n' + clone.outerHTML;
+                const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'estudio-de-cores.html';
+                link.click();
+                URL.revokeObjectURL(url);
+                showToast('App baixado como estudio-de-cores.html!');
+            } catch (err) {
+                showToast('Não foi possível baixar o arquivo.');
+            }
+        });
+
+        document.querySelectorAll('.copy-code-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const type = btn.dataset.copy;
+                if (type === 'hex') copyToClipboard(document.getElementById('codeHex').textContent);
+                if (type === 'rgb') copyToClipboard(document.getElementById('codeRgb').textContent);
+                if (type === 'hsl') copyToClipboard(document.getElementById('codeHsl').textContent);
+            });
+        });
+
+        // Responsividade do Canvas ao redimensionar a janela
+        window.addEventListener('resize', () => {
+            resizeAndDrawWheel();
+        });
+
+        // Inicialização
+        window.addEventListener('load', () => {
+            resizeAndDrawWheel();
+            updateUI();
+            renderSavedPalettes();
+        });
+    </script>
+</body>
+</html>
